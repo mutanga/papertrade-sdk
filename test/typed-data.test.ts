@@ -9,6 +9,7 @@ import {
   inspectSignedIntent,
   paperStakingDomain,
   PAPERTRADE_TYPES,
+  PapertradeTrader,
   signIntent,
   toWireMessage,
   type SignedIntent,
@@ -47,6 +48,13 @@ describe('EIP-712 against mainnet', () => {
 
 describe('signing round trip', () => {
   const account = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d');
+
+  it('includes the configured builder feeAddress in RegisterSessionKey', async () => {
+    const feeAddress = '0x8fA3fa09B1a222a1f5803C215ba6762493d4b5FB';
+    const trader = new PapertradeTrader({ user: account.address, wallet: account, feeAddress, now: () => 1_800_000_000_000 });
+    const { prepared } = await trader.prepareRegisterSession();
+    expect(prepared.signed.feeAddress).toBe(feeAddress.toLowerCase());
+  });
 
   it.each(Object.keys(PAPERTRADE_TYPES) as (keyof typeof PAPERTRADE_TYPES)[])('%s signs in wire form and recovers the signer', async (type) => {
     const sample: Record<string, unknown> = {};

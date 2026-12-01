@@ -1,4 +1,4 @@
-import { zeroAddress, type Address, type Hex } from 'viem';
+import { getAddress, zeroAddress, type Address, type Hex } from 'viem';
 import { PapertradeClient } from './api.js';
 import { ACTIVATION_FEE_USDC, INTENT_TTL_SECONDS, MAINNET, MAX_CLOSE_BATCH, instrumentByName } from './deployment.js';
 import { formatCoreUsdc, HYPEREVM_GAS_ALLOWANCE_USDC, HYPEREVM_USDC_SYSTEM_ADDRESS, sendAssetUsdc, signHyperCoreAction } from './hypercore.js';
@@ -54,6 +54,8 @@ export interface SubmittedIntent extends PreparedIntent {
 export interface TraderOptions {
   /** The trader's wallet address (the account that owns balances and positions). */
   user: Address;
+  /** Approved builder address included in each new RegisterSessionKey signature. */
+  feeAddress?: Address;
   /** Wallet signer: needed for registering session keys, withdrawals and PAPER actions. */
   wallet?: TypedDataSigner;
   /** Session key: signs opens, closes and cancels without wallet prompts. */
@@ -101,6 +103,7 @@ export class PapertradeTrader {
   readonly client: PapertradeClient;
   readonly nonces: NonceAllocator;
   private readonly wallet?: TypedDataSigner;
+  private readonly feeAddress: Address;
   private session?: SessionKey;
   private readonly chainId: number;
   private readonly exchange: Address;
@@ -110,6 +113,7 @@ export class PapertradeTrader {
   constructor(options: TraderOptions) {
     this.user = options.user.toLowerCase() as Address;
     this.wallet = options.wallet;
+    this.feeAddress = getAddress(options.feeAddress ?? zeroAddress);
     this.session = options.session;
     this.client = options.client ?? new PapertradeClient();
     this.chainId = options.chainId ?? MAINNET.chainId;
@@ -178,7 +182,7 @@ export class PapertradeTrader {
         user: this.user,
         key: session.account.address,
         expiry: session.expiry,
-        feeAddress: zeroAddress,
+        feeAddress: this.feeAddress,
         nonce: this.nonces.take(this.user, 'registerSessionKey'),
         deadline: this.deadline(),
       },
